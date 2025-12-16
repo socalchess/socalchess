@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>SoCal Smart Chess</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+:root {
+--bg: #0f1318;
+--panel: #171c22;
+--accent: #21a179;
+--accent-2: #2d7ef0;
+--text: #e8edf2;
+--muted: #a9b3be;
+
+/* Board + highlights */
+--dark-square: #000000; /* classic black */
+--light-square: #ffffff; /* classic white */
+--select: #f6f769;
+--move: #3da1ff;
+--capture: #dd6b6b;
+--hint: #2bd46b;
+
+/* Piece colors */
+--player-piece: #2d7ef0; /* blue */
+--ai-piece: #e23b3b; /* red */
+--piece-shadow: rgba(0,0,0,0.35);
+}
+
+* { box-sizing: border-box; }
+body {
+margin: 0;
+background: linear-gradient(120deg, #0d1117, #141a22 60%, #0d1117);
+color: var(--text);
+font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+}
+
+header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 18px 22px;
+border-bottom: 1px solid #222a33;
+background: #10161d;
+position: sticky;
+top: 0;
+z-index: 10;
+}
+.brand {
+font-weight: 800;
+letter-spacing: 0.4px;
+font-size: 20px;
+}
+.tabs {
+display: flex;
+gap: 10px;
+}
+.tab {
+cursor: pointer;
+padding: 8px 14px;
+border-radius: 8px;
+background: var(--panel);
+border: 1px solid #212a35;
+color: var(--text);
+font-weight: 600;
+transition: 0.2s ease;
+box-shadow: 0 0 0 rgba(0,0,0,0);
+}
+.tab:hover {
+transform: translateY(-1px);
+box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+border-color: #2a3645;
+}
+.tab.primary { background: var(--accent-2); border-color: #1e6be3; }
+
+main {
+max-width: 1200px;
+margin: 24px auto;
+padding: 0 16px 40px;
+}
+
+/* Hero section */
+.hero {
+display: grid;
+grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+gap: 24px;
+align-items: center;
+}
+.card {
+background: var(--panel);
+border: 1px solid #222a33;
+border-radius: 14px;
+padding: 18px;
+box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+}
+.muted { color: var(--muted); }
+
+/* Game layout: board centered, UI on the side */
+.game {
+display: none;
+grid-template-columns: auto 320px;
+gap: 20px;
+margin-top: 18px;
+justify-content: center;
+align-items: flex-start;
+}
+.board-wrap {
+position: relative;
+width: 520px;
+margin: 0 auto;
+}
+.board {
+width: 480px;
+height: 480px;
+display: grid;
+grid-template-columns: repeat(8, 1fr);
+grid-template-rows: repeat(8, 1fr);
+border: 8px solid #000;
+border-radius: 8px;
+overflow: hidden;
+box-shadow: inset 0 0 10px rgba(0,0,0,0.3), 0 18px 45px rgba(0,0,0,0.35);
+background: #1b1f23;
+}
+.square {
+position: relative;
+display: flex;
+align-items: center;
+justify-content: center;
+font-size: 34px;
+user-select: none;
+cursor: pointer;
+transition: background 0.1s ease, transform 0.05s ease, box-shadow 0.1s ease;
+}
+.square:active { transform: scale(0.98); }
+.dark { background: var(--dark-square); color: #fff; }
+.light { background: var(--light-square); color: #000; }
+.square.move { box-shadow: inset 0 0 0 4px var(--move); }
+.square.capture { box-shadow: inset 0 0 0 4px var(--capture); }
+.selected { box-shadow: inset 0 0 0 4px var(--select); }
+.hint { box-shadow: inset 0 0 0 4px var(--hint); }
+
+/* Last move highlight (orange) */
+.last-move {
+box-shadow: inset 0 0 0 4px #ff9800;
+}
+
+/* Solid-color piece tokens */
+.piece {
+width: 36px;
+height: 36px;
+border-radius: 999px;
+box-shadow: 0 4px 10px var(--piece-shadow);
+display: grid;
+place-items: center;
+font-size: 24px;
+font-weight: 800;
+letter-spacing: 0.3px;
+}
+.piece-player { background: var(--player-piece); color: #fff; }
+.piece-ai { background: var(--ai-piece); color: #fff; }
+
+.hud {
+display: grid;
+gap: 14px;
+align-content: start;
+}
+.hud .row {
+display: flex;
+gap: 12px;
+align-items: center;
+justify-content: space-between;
+}
+
+.pill {
+display: inline-flex;
+align-items: center;
+gap: 8px;
+background: #121821;
+border: 1px solid #243042;
+border-radius: 999px;
+padding: 8px 12px;
+color: var(--text);
+font-weight: 600;
+}
+.btn {
+cursor: pointer;
+padding: 10px 14px;
+border-radius: 10px;
+border: 1px solid #253040;
+background: #121821;
+color: var(--text);
+font-weight: 600;
+transition: 0.2s;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 10px 20px rgba(0,0,0,0.25); }
+.btn.primary { background: var(--accent); border-color: #1e946f; }
+.btn.warn { background: #9b2c2c; border-color: #7a2222; }
+
+.legend {
+display: grid;
+grid-template-columns: repeat(2, 1fr);
+gap: 8px;
+font-size: 14px;
+}
+.legend .badge {
+display: inline-flex;
+gap: 6px;
+align-items: center;
+}
+.dot {
+width: 14px; height: 14px; border-radius: 999px;
+border: 2px solid rgba(0,0,0,0.25);
+}
+.dot.move { background: var(--move); }
+.dot.capture { background: var(--capture); }
+.dot.select { background: var(--select); }
+.dot.hint { background: var(--hint); }
+
+/* Game Over Modal */
+.modal-backdrop {
+position: fixed;
+inset: 0;
+background: rgba(0,0,0,0.6);
+display: none;
+align-items: center;
+justify-content: center;
+z-index: 100;
+}
+.modal {
+width: min(560px, 92vw);
+background: var(--panel);
+border: 1px solid #222a33;
+border-radius: 14px;
+padding: 18px;
+box-shadow: 0 18px 60px rgba(0,0,0,0.45);
+}
+.modal h2 { margin: 0 0 8px; }
+.modal .grid {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 12px;
+}
+.stat {
+background: #111720;
+border: 1px solid #233044;
+border-radius: 10px;
+padding: 10px 12px;
+}
+.stat .label { color: var(--muted); font-size: 13px; }
+.stat .value { font-size: 18px; font-weight: 700; }
+
+/* Hint box — small, docked left of board */
+.hint-box {
+position: absolute;
+left: -180px;
+top: 0;
+width: 160px;
+background: #222a33;
+border: 1px solid #2b3542;
+border-radius: 8px;
+padding: 8px;
+font-size: 13px;
+display: none;
+color: var(--text);
+box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+}
+.hint-box .title { font-weight: 700; margin-bottom: 6px; }
+.hint-box .reason { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.hint-box .actions { display: flex; gap: 8px; }
+.hint-box .btn { padding: 6px 8px; font-size: 12px; }
+
+/* Captured pieces strips - horizontal rows, scroll if long */
+.captured-strip {
+position: absolute;
+left: 0;
+display: flex;
+flex-wrap: nowrap;
+gap: 4px;
+font-size: 22px;
+align-items: center;
+max-width: 480px;
+overflow-x: auto;
+padding-bottom: 2px;
+}
+.captured-top { top: -40px; }
+.captured-bottom { bottom: -40px; }
+.captured-label { color: var(--muted); margin-right: 8px; font-size: 13px; flex: 0 0 auto; }
+.cap-token {
+flex: 0 0 auto;
+width: 28px;
+height: 28px;
+border-radius: 999px;
+display: grid;
+place-items: center;
+font-size: 18px;
+font-weight: 800;
+color: #fff;
+box-shadow: 0 3px 8px var(--piece-shadow);
+}
+.cap-player { background: var(--player-piece); }
+.cap-ai { background: var(--ai-piece); }
+
+/* Promotion popup */
+.promo-backdrop {
+position: fixed;
+inset: 0;
+background: rgba(0,0,0,0.5);
+display: none;
+align-items: center;
+justify-content: center;
+z-index: 110;
+}
+.promo-modal {
+background: #171c22;
+border: 1px solid #222a33;
+border-radius: 10px;
+padding: 14px 16px;
+width: min(320px, 90vw);
+box-shadow: 0 14px 40px rgba(0,0,0,0.6);
+}
+.promo-modal h3 {
+margin: 0 0 8px;
+font-size: 18px;
+}
+.promo-options {
+display: flex;
+gap: 8px;
+flex-wrap: wrap;
+margin-top: 8px;
+}
+.promo-btn {
+flex: 1 1 45%;
+cursor: pointer;
+padding: 8px 10px;
+border-radius: 8px;
+border: 1px solid #253040;
+background: #121821;
+color: var(--text);
+font-weight: 600;
+text-align: center;
+transition: 0.15s;
+}
+.promo-btn:hover {
+transform: translateY(-1px);
+box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+border-color: #2a3645;
+}
+.promo-note {
+margin-top: 6px;
+font-size: 12px;
+color: var(--muted);
+}
+
+@media (max-width: 980px) {
+.hero { grid-template-columns: 1fr; }
+.game {
+grid-template-columns: 1fr;
+}
+.board-wrap {
+width: 92vw;
+}
+.board { width: 92vw; height: 92vw; }
+.hint-box { left: 0; top: calc(100% + 8px); } /* below the board on small screens */
+.captured-top { top: -34px; }
+.captured-bottom { bottom: -34px; }
+.captured-strip { max-width: 92vw; }
+}
+</style>
+</head>
+<body>
+<header>
+<div class="brand">SoCal Smart Chess</div>
+<div class="tabs">
+<button id="playTab" class="tab primary">Play</button>
+</div>
+</header>
+
+<main>
+<section class="hero">
+<div class="card">
+<h1 style="margin: 0 0 8px;">Welcome to SoCal Smart Chess</h1>
+<p class="muted">A crisp, two‑dimensional chess experience versus a scaling AI. You get 10 minutes. Time’s up? Fewer pieces loses. Or end early by delivering checkmate for a bigger reward. Legal move rules enforced — no illegal king moves.</p>
+<div style="margin-top:12px; display:flex; gap:8px;">
+<button class="tab primary" id="playHero">Play</button>
+<button class="tab" id="rulesBtn">Rules</button>
+</div>
+</div>
+<div class="card">
+<h3 style="margin:0 0 6px;">Quick rules</h3>
+<ul>
+<li><b>Board:</b> Classic black and white; your pieces in solid blue, AI’s in solid red.</li>
+<li><b>Timer:</b> 10 minutes total. When it hits 0, fewer pieces loses.</li>
+<li><b>Moves:</b> Standard movement (no castling/en passant). Pawns promote on reaching the last rank.</li>
+<li><b>AI:</b> Difficulty scales when your session total hits 100, 200, 300…</li>
+<li><b>Hints:</b> Every 3 of your moves, a recommended move appears with a short reason; piece and target highlighted in green.</li>
+<li><b>Scoring:</b> Win +50, checkmate win +100, loss −50; pieces and time adjust your score. Live piece points update as you play.</li>
+<li><b>Captured:</b> AI-captured (your lost) shown above the board; your captured (AI’s lost) shown below, in horizontal rows.</li>
+</ul>
+</div>
+</section>
+
+<section class="game" id="game">
+<div class="board-wrap">
+<div class="board" id="board"></div>
+
+<!-- Hint box, docked left -->
+<div class="hint-box" id="hintBox">
+<div class="title">Hint</div>
+<div id="hintText">—</div>
+<div class="reason" id="hintReason">—</div>
+<div class="actions" style="margin-top:6px;">
+<button class="btn primary" id="applyHintBtn">Apply</button>
+<button class="btn" id="closeHintBtn">Close</button>
+</div>
+</div>
+
+<!-- Captured strips -->
+<div class="captured-strip captured-top" id="capturedTop">
+<span class="captured-label">AI captured:</span>
+<span id="capturedTopPieces"></span>
+</div>
+<div class="captured-strip captured-bottom" id="capturedBottom">
+<span class="captured-label">You captured:</span>
+<span id="capturedBottomPieces"></span>
+</div>
+</div>
+
+<div class="hud">
+<div class="row">
+<div class="pill">Turn: <span id="turnText">White (You)</span></div>
+<div class="pill">Timer: <span id="timerText">10:00</span></div>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0;">Controls</h3>
+<div style="display:flex; gap:8px; flex-wrap:wrap;">
+<button class="btn" id="resetBtn">Reset game</button>
+<button class="btn warn" id="endBtn">End now</button>
+</div>
+<div class="legend" style="margin-top:10px;">
+<div class="badge"><span class="dot select"></span><span class="muted">Selected piece</span></div>
+<div class="badge"><span class="dot move"></span><span class="muted">Legal move</span></div>
+<div class="badge"><span class="dot capture"></span><span class="muted">Capture</span></div>
+<div class="badge"><span class="dot hint"></span><span class="muted">Hint suggestion</span></div>
+</div>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0;">Score</h3>
+<p class="muted" id="scoreExplain">Live piece points update as you trade; final game score is shown at the end.</p>
+<div class="grid">
+<div class="stat">
+<div class="label">Live piece points</div>
+<div class="value" id="gameScore">0</div>
+</div>
+<div class="stat">
+<div class="label">Session total</div>
+<div class="value" id="totalScore">0</div>
+</div>
+<div class="stat">
+<div class="label">Difficulty level</div>
+<div class="value" id="diffLevel">Easy</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+
+<!-- Game Over Modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+<div class="modal">
+<h2 id="modalTitle">Game over</h2>
+<p class="muted" id="modalSubtitle">Here’s how you did.</p>
+
+<div class="grid" style="margin-top:12px;">
+<div class="stat"><div class="label">Outcome</div><div class="value" id="outcomeVal">—</div></div>
+<div class="stat"><div class="label">Time used</div><div class="value" id="timeUsedVal">—</div></div>
+<div class="stat"><div class="label">Your pieces</div><div class="value" id="yourPiecesVal">—</div></div>
+<div class="stat"><div class="label">AI pieces</div><div class="value" id="aiPiecesVal">—</div></div>
+<div class="stat"><div class="label">Base</div><div class="value" id="baseVal">—</div></div>
+<div class="stat"><div class="label">Pieces ±</div><div class="value" id="piecesAdjVal">—</div></div>
+<div class="stat"><div class="label">Time ±</div><div class="value" id="timeAdjVal">—</div></div>
+<div class="stat"><div class="label">Game score</div><div class="value" id="finalScoreVal">—</div></div>
+</div>
+
+<div style="display:flex; gap:10px; margin-top:16px;">
+<button class="btn primary" id="playAgainBtn">Play again</button>
+<button class="btn" id="closeModalBtn">Close</button>
+</div>
+</div>
+</div>
+
+<!-- Promotion popup -->
+<div class="promo-backdrop" id="promoBackdrop">
+<div class="promo-modal">
+<h3>Choose a promotion</h3>
+<p class="muted" style="margin:0;">Your pawn reached the last rank.</p>
+<div class="promo-options">
+<button class="promo-btn" data-piece="Q">Queen</button>
+<button class="promo-btn" data-piece="R">Rook</button>
+<button class="promo-btn" data-piece="B">Bishop</button>
+<button class="promo-btn" data-piece="N">Knight</button>
+</div>
+<div class="promo-note">Pick what your pawn becomes.</div>
+</div>
+</div>
+
+<script>
+// --- Piece glyph map (classic Unicode, white vs black) ---
+const GLYPHS = {
+  w: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙' },
+  b: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' }
+};
+
+// Piece values for heuristics and live piece points
+const VALUES = { K: 1000, Q: 9, R: 5, B: 3, N: 3, P: 1 };
+
+// Board state
+let boardState = [];
+let selected = null;
+let legalMoves = [];
+let playerColor = 'w'; // You play white
+let turn = 'w';
+let timer = 600; // seconds (10 minutes)
+let timerInterval = null;
+let sessionTotal = 0;
+let gameActive = false;
+
+// Hint state
+let playerMoveCount = 0;
+let currentHint = null; // { r0,c0,r,c }
+
+// Captures
+let capturedByAI = []; // Your lost (AI captured) => show top
+let capturedByPlayer = []; // AI lost (You captured) => show bottom
+
+// Last move tracking
+let lastMove = null; // { from:{r,c}, to:{r,c} }
+
+// Promotion state
+let promotionPending = null; // { r, c, color }
+
+// Difficulty scaling
+let difficultyLevel = 0; // 0 easy, 1 medium-, 2 medium, 3 medium+, ...
+const diffNames = ["Easy","Medium-","Medium","Medium+","Hard"];
+
+// Elements
+const boardEl = document.getElementById('board');
+const gameEl = document.getElementById('game');
+const turnText = document.getElementById('turnText');
+const timerText = document.getElementById('timerText');
+const playTab = document.getElementById('playTab');
+const playHero = document.getElementById('playHero');
+const resetBtn = document.getElementById('resetBtn');
+const endBtn = document.getElementById('endBtn');
+const gameScoreEl = document.getElementById('gameScore');
+const totalScoreEl = document.getElementById('totalScore');
+const diffLevelEl = document.getElementById('diffLevel');
+
+const modalBackdrop = document.getElementById('modalBackdrop');
+const modalTitle = document.getElementById('modalTitle');
+const modalSubtitle = document.getElementById('modalSubtitle');
+const outcomeVal = document.getElementById('outcomeVal');
+const timeUsedVal = document.getElementById('timeUsedVal');
+const yourPiecesVal = document.getElementById('yourPiecesVal');
+const aiPiecesVal = document.getElementById('aiPiecesVal');
+const baseVal = document.getElementById('baseVal');
+const piecesAdjVal = document.getElementById('piecesAdjVal');
+const timeAdjVal = document.getElementById('timeAdjVal');
+const finalScoreVal = document.getElementById('finalScoreVal');
+const playAgainBtn = document.getElementById('playAgainBtn');
+const closeModalBtn = document.getElementById('closeModalBtn');
+
+const hintBox = document.getElementById('hintBox');
+const hintText = document.getElementById('hintText');
+const hintReason = document.getElementById('hintReason');
+const applyHintBtn = document.getElementById('applyHintBtn');
+const closeHintBtn = document.getElementById('closeHintBtn');
+
+const capturedTopPieces = document.getElementById('capturedTopPieces');
+const capturedBottomPieces = document.getElementById('capturedBottomPieces');
+
+const promoBackdrop = document.getElementById('promoBackdrop');
+const promoButtons = document.querySelectorAll('.promo-btn');
+
+// Helpers
+const idx = (r,c) => r*8 + c;
+const inBounds = (r,c) => r>=0 && r<8 && c>=0 && c<8;
+const isWhitePiece = p => p && p[0] === 'w';
+const isBlackPiece = p => p && p[0] === 'b';
+const other = color => color === 'w' ? 'b' : 'w';
+
+function startGame() {
+gameEl.style.display = 'grid';
+initBoard();
+renderBoard();
+turn = 'w';
+selected = null;
+legalMoves = [];
+timer = 600;
+updateTimerText();
+clearInterval(timerInterval);
+timerInterval = setInterval(tick, 1000);
+gameActive = true;
+gameScoreEl.textContent = "0";
+totalScoreEl.textContent = String(sessionTotal);
+turnText.textContent = "White (You)";
+playerMoveCount = 0;
+currentHint = null;
+promotionPending = null;
+
+capturedByAI = [];
+capturedByPlayer = [];
+lastMove = null;
+renderCaptured();
+updateLiveScore();
+
+difficultyLevel = Math.min(Math.floor(sessionTotal / 100), diffNames.length - 1);
+diffLevelEl.textContent = diffNames[difficultyLevel];
+hideHint();
+}
+
+function initBoard() {
+boardState = Array(64).fill(null);
+
+// Black pieces (top)
+const blackBack = ['bR','bN','bB','bQ','bK','bB','bN','bR'];
+for (let c=0;c<8;c++) boardState[idx(0,c)] = blackBack[c];
+for (let c=0;c<8;c++) boardState[idx(1,c)] = 'bP';
+
+// White pieces (bottom)
+const whiteBack = ['wR','wN','wB','wQ','wK','wB','wN','wR'];
+for (let c=0;c<8;c++) boardState[idx(7,c)] = whiteBack[c];
+for (let c=0;c<8;c++) boardState[idx(6,c)] = 'wP';
+}
+
+function renderBoard() {
+boardEl.innerHTML = '';
+for (let r=0;r<8;r++) {
+for (let c=0;c<8;c++) {
+const square = document.createElement('div');
+square.className = 'square ' + ((r+c)%2===0 ? 'light' : 'dark');
+square.dataset.r = r;
+square.dataset.c = c;
+
+// Last move highlight (from + to squares)
+if (lastMove && (
+  (lastMove.from.r === r && lastMove.from.c === c) ||
+  (lastMove.to.r === r && lastMove.to.c === c)
+)) {
+  square.classList.add('last-move');
+}
+
+const p = boardState[idx(r,c)];
+if (p) {
+const color = p[0];
+const type = p[1];
+const token = document.createElement('div');
+token.className = 'piece ' + (isWhitePiece(p) ? 'piece-player' : 'piece-ai');
+token.textContent = GLYPHS[color][type];
+square.appendChild(token);
+}
+
+if (selected && selected.r===r && selected.c===c) {
+square.classList.add('selected');
+}
+for (const m of legalMoves) {
+if (m.r===r && m.c===c) {
+square.classList.add(m.capture ? 'capture' : 'move');
+}
+}
+
+if (currentHint && ((currentHint.r0===r && currentHint.c0===c) || (currentHint.r===r && currentHint.c===c))) {
+square.classList.add('hint');
+}
+
+square.addEventListener('click', onSquareClick);
+boardEl.appendChild(square);
+}
+}
+}
+
+function renderCaptured() {
+capturedTopPieces.innerHTML = capturedByAI
+.map(p => {
+  const color = p[0];
+  const type = p[1];
+  return `<span class="cap-token cap-ai">${GLYPHS[color][type]}</span>`;
+}).join(' ');
+capturedBottomPieces.innerHTML = capturedByPlayer
+.map(p => {
+  const color = p[0];
+  const type = p[1];
+  return `<span class="cap-token cap-player">${GLYPHS[color][type]}</span>`;
+}).join(' ');
+}
+
+function onSquareClick(e) {
+if (!gameActive) return;
+if (promotionPending) return; // wait for promotion choice
+
+const r = Number(e.currentTarget.dataset.r);
+const c = Number(e.currentTarget.dataset.c);
+const piece = boardState[idx(r,c)];
+
+if (turn === playerColor) {
+if (selected) {
+const move = legalMoves.find(m => m.r===r && m.c===c);
+if (move) {
+const promotionTriggered = safeApplyMove(selected.r, selected.c, r, c, true);
+playerMoveCount++;
+clearHintHighlight();
+updateLiveScore();
+if (!promotionTriggered) {
+  if (playerMoveCount % 3 === 0) computeAndShowHint();
+  endTurn();
+  setTimeout(aiMove, 250);
+}
+} else {
+if (piece && isWhitePiece(piece)) {
+selected = { r, c };
+legalMoves = legalMovesFiltered(r, c, 'w');
+} else {
+selected = null;
+legalMoves = [];
+}
+}
+} else {
+if (piece && isWhitePiece(piece)) {
+selected = { r, c };
+legalMoves = legalMovesFiltered(r, c, 'w');
+}
+}
+}
+renderBoard();
+}
+
+// Generate pseudo-legal moves (no castling, en passant, promotion handled separately)
+function getPseudoMoves(r, c, color) {
+const moves = [];
+const piece = boardState[idx(r,c)];
+if (!piece) return moves;
+const type = piece[1];
+
+const pushIf = (rr, cc) => {
+if (!inBounds(rr,cc)) return;
+const target = boardState[idx(rr,cc)];
+if (!target) moves.push({ r: rr, c: cc, capture: false });
+else if ((color==='w' && isBlackPiece(target)) || (color==='b' && isWhitePiece(target))) {
+moves.push({ r: rr, c: cc, capture: true });
+}
+};
+
+const slideDirs = (dirs) => {
+for (const [dr,dc] of dirs) {
+let rr=r+dr, cc=c+dc;
+while (inBounds(rr,cc)) {
+const target = boardState[idx(rr,cc)];
+if (!target) {
+moves.push({ r: rr, c: cc, capture: false });
+} else {
+if ((color==='w' && isBlackPiece(target)) || (color==='b' && isWhitePiece(target))) {
+moves.push({ r: rr, c: cc, capture: true });
+}
+break;
+}
+rr+=dr; cc+=dc;
+}
+}
+};
+
+if (type==='P') {
+const dir = color==='w' ? -1 : 1;
+const startRow = color==='w' ? 6 : 1;
+// forward
+if (inBounds(r+dir,c) && !boardState[idx(r+dir,c)]) moves.push({ r:r+dir, c, capture:false });
+if (r===startRow && !boardState[idx(r+dir,c)] && !boardState[idx(r+2*dir,c)]) {
+moves.push({ r:r+2*dir, c, capture:false });
+}
+// captures
+for (const dc of [-1,1]) {
+const rr=r+dir, cc=c+dc;
+if (inBounds(rr,cc)) {
+const target=boardState[idx(rr,cc)];
+if (target && ((color==='w' && isBlackPiece(target)) || (color==='b' && isWhitePiece(target)))) {
+moves.push({ r:rr, c:cc, capture:true });
+}
+}
+}
+} else if (type==='N') {
+for (const [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+pushIf(r+dr, c+dc);
+}
+} else if (type==='B') {
+slideDirs([[-1,-1],[-1,1],[1,-1],[1,1]]);
+} else if (type==='R') {
+slideDirs([[-1,0],[1,0],[0,-1],[0,1]]);
+} else if (type==='Q') {
+slideDirs([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+} else if (type==='K') {
+for (const [dr,dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) {
+pushIf(r+dr, c+dc);
+}
+}
+return moves;
+}
+
+// Legal move filtering: simulate and reject moves that leave own king in check
+function legalMovesFiltered(r, c, color) {
+const pseudo = getPseudoMoves(r, c, color);
+const legal = [];
+for (const m of pseudo) {
+const snap = boardState.slice();
+const from = idx(r,c), to = idx(m.r,m.c);
+const moving = snap[from];
+snap[to] = moving;
+snap[from] = null;
+// legality check: after move, is color's king in check?
+if (!isKingInCheckAfter(snap, color)) {
+legal.push(m);
+}
+}
+return legal;
+}
+
+function isKingInCheckAfter(snap, color) {
+// Find king
+let kingPos = null;
+for (let i=0;i<64;i++) {
+const p = snap[i];
+if (p && ((color==='w' && p==='wK') || (color==='b' && p==='bK'))) {
+kingPos = { r: Math.floor(i/8), c: i%8 };
+break;
+}
+}
+if (!kingPos) return true; // king missing => illegal
+// Generate opponent pseudo moves on snap
+const opp = other(color);
+const oppMoves = allPseudoMovesFor(snap, opp);
+return oppMoves.some(m => m.r === kingPos.r && m.c === kingPos.c);
+}
+
+function allPseudoMovesFor(state, color) {
+const ms = [];
+for (let r=0;r<8;r++) {
+for (let c=0;c<8;c++) {
+const p = state[idx(r,c)];
+if (!p) continue;
+if ((color==='w' && isWhitePiece(p)) || (color==='b' && isBlackPiece(p))) {
+const saved = boardState; // temporarily swap
+boardState = state;
+const moves = getPseudoMoves(r,c,color).map(m => ({ ...m, r0:r, c0:c }));
+boardState = saved;
+for (const m of moves) ms.push(m);
+}
+}
+}
+return ms;
+}
+
+function safeApplyMove(r0, c0, r1, c1, isPlayerMove=false) {
+// Only apply if legal for the current side
+const legal = legalMovesFiltered(r0, c0, turn).find(m => m.r===r1 && m.c===c1);
+if (!legal) return false; // ignore illegal
+return applyMove(r0, c0, r1, c1, isPlayerMove);
+}
+
+function applyMove(r0, c0, r1, c1, isPlayerMove=false) {
+const from = idx(r0,c0), to = idx(r1,c1);
+let moving = boardState[from];
+const target = boardState[to];
+
+// Prevent king capture — reaching king square is treated via checkmate logic
+if (target && (target==='wK' || target==='bK')) {
+return false;
+}
+
+// Capture handling
+if (target) {
+if (isWhitePiece(target)) {
+capturedByAI.push(target); // AI captured your piece
+} else {
+capturedByPlayer.push(target); // You captured AI piece
+}
+renderCaptured();
+}
+
+boardState[to] = moving;
+boardState[from] = null;
+
+// Pawn promotion detection
+let promotionTriggered = false;
+if (moving && moving[1] === 'P') {
+  const color = moving[0];
+  if (color === 'w' && r1 === 0) {
+    // Player pawn reaches AI's back rank -> ask promotion
+    promotionPending = { r: r1, c: c1, color: 'w' };
+    showPromotionPopup();
+    promotionTriggered = true;
+  } else if (color === 'b' && r1 === 7) {
+    // AI pawn reaches your back rank -> auto queen
+    boardState[to] = 'bQ';
+    moving = 'bQ';
+  }
+}
+
+// record last move
+lastMove = { from: { r: r0, c: c0 }, to: { r: r1, c: c1 } };
+
+selected = null;
+legalMoves = [];
+renderBoard();
+updateLiveScore();
+
+return promotionTriggered;
+}
+
+function endTurn() {
+turn = other(turn);
+turnText.textContent = turn==='w' ? "White (You)" : "Black (AI)";
+checkCheckmateFlow();
+checkEndImmediate();
+}
+
+// AI: strength scales with difficultyLevel, and respects legality
+function aiMove() {
+if (!gameActive || turn !== 'b') return;
+if (promotionPending) return; // don't move during player's promotion
+
+const moves = allLegalMovesFor('b');
+if (moves.length === 0) {
+const aiInCheck = inCheck('b');
+concludeGame(aiInCheck ? "Checkmate (AI)" : "AI has no legal moves");
+return;
+}
+
+// Stronger hint/AI priorities:
+// - Capture more valuable pieces
+// - Prefer safe moves that aren't immediately attacked
+// - Prefer putting you in check
+// - Prefer central control a bit
+const capWeight = 1.2 + 0.4 * difficultyLevel; // stronger capture bias
+const centerWeight = 0.15 + 0.05 * difficultyLevel;
+const safetyWeight = 0.7; // penalize hanging moves
+const noise = Math.max(0.02, 0.18 - 0.04 * difficultyLevel);
+
+let scored = moves.map(m => {
+const target = boardState[idx(m.r, m.c)];
+const captureValue = target ? (VALUES[target[1]] || 0) : 0;
+const centerBias = centerWeight * (4 - (Math.abs(m.r-3.5)+Math.abs(m.c-3.5)));
+const movingPiece = boardState[idx(m.r0, m.c0)];
+let score = capWeight * captureValue + centerBias;
+
+// prefer attacking moves
+if (wouldDeliverCheck('b', m)) score += 0.9;
+
+// safety: avoid moves where destination is attacked
+if (squareAttackedAfter('b', m)) score -= safetyWeight;
+
+// small randomization
+score += (Math.random()*noise - noise/2);
+return { m, s: score };
+}).sort((a,b)=>b.s-a.s);
+
+// Narrow to top subset depending on difficulty
+const k = Math.max(1, Math.floor(moves.length * (0.25 - 0.04*difficultyLevel)));
+const topCount = Math.max(1, k);
+const choice = scored.slice(0, topCount)[Math.floor(Math.random()*topCount)].m;
+
+const promotionTriggered = safeApplyMove(choice.r0, choice.c0, choice.r, choice.c, false);
+// AI promotion to queen is automatic inside applyMove, no popup to block
+endTurn();
+}
+
+function allLegalMovesFor(color) {
+const ms = [];
+for (let r=0;r<8;r++) {
+for (let c=0;c<8;c++) {
+const p = boardState[idx(r,c)];
+if (!p) continue;
+if ((color==='w' && isWhitePiece(p)) || (color==='b' && isBlackPiece(p))) {
+const moves = legalMovesFiltered(r,c,color);
+for (const m of moves) ms.push({ ...m, r0:r, c0:c });
+}
+}
+}
+return ms;
+}
+
+// Checkmate detection
+function findKing(color) {
+for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+const p = boardState[idx(r,c)];
+if (p && ((color==='w' && p==='wK') || (color==='b' && p==='bK'))) return { r, c };
+}
+return null;
+}
+function inCheck(color) {
+const king = findKing(color);
+if (!king) return true;
+const oppMoves = allPseudoMovesFor(boardState, other(color));
+return oppMoves.some(m => m.r === king.r && m.c === king.c);
+}
+function checkCheckmateFlow() {
+if (!gameActive) return;
+const side = turn; // side to move
+const moves = allLegalMovesFor(side);
+if (moves.length === 0) {
+if (inCheck(side)) {
+const winnerIsPlayer = other(side) === 'w';
+concludeGame(winnerIsPlayer ? "Checkmate (You)" : "Checkmate (AI)", winnerIsPlayer);
+} else {
+concludeGame("Stalemate");
+}
+}
+}
+
+// Heuristic helpers used by AI and hint reasoning
+function wouldDeliverCheck(color, move) {
+const snap = boardState.slice();
+const from = idx(move.r0, move.c0), to = idx(move.r, move.c);
+snap[to] = snap[from]; snap[from] = null;
+const opp = other(color);
+const oppKing = (() => {
+for (let i=0;i<64;i++) {
+const p = snap[i];
+if (p && ((opp==='w' && p==='wK') || (opp==='b' && p==='bK')))
+return { r: Math.floor(i/8), c: i%8 };
+}
+return null;
+})();
+if (!oppKing) return false;
+const saved = boardState; boardState = snap;
+const moves = allPseudoMovesFor(snap, color);
+boardState = saved;
+return moves.some(m => m.r === oppKing.r && m.c === oppKing.c);
+}
+function squareAttackedAfter(color, move) {
+// Is the destination square attacked by opponent after we move?
+const snap = boardState.slice();
+const from = idx(move.r0, move.c0), to = idx(move.r, move.c);
+snap[to] = snap[from]; snap[from] = null;
+const oppMoves = allPseudoMovesFor(snap, other(color));
+return oppMoves.some(m => m.r === move.r && m.c === move.c);
+}
+
+// Timer
+function tick() {
+if (!gameActive) return;
+timer = Math.max(0, timer - 1);
+updateTimerText();
+if (timer === 0) {
+concludeGame("Time's up");
+}
+}
+function updateTimerText() {
+const m = Math.floor(timer / 60);
+const s = timer % 60;
+timerText.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+// End checks
+function checkEndImmediate() {
+const wCount = pieceCount('w');
+const bCount = pieceCount('b');
+if (wCount === 0 || bCount === 0) {
+concludeGame(wCount === 0 ? "You have no pieces" : "AI has no pieces");
+}
+}
+function pieceCount(color) {
+let count = 0;
+for (let i=0;i<64;i++) {
+const p = boardState[i];
+if (!p) continue;
+if (color==='w' ? isWhitePiece(p) : isBlackPiece(p)) count++;
+}
+return count;
+}
+
+// Live piece-point tracker (material balance using VALUES)
+function computeMaterialScore() {
+let score = 0;
+for (let i=0;i<64;i++) {
+const p = boardState[i];
+if (!p) continue;
+const val = VALUES[p[1]] || 0;
+if (isWhitePiece(p)) score += val;
+else score -= val;
+}
+return score;
+}
+function updateLiveScore() {
+const score = computeMaterialScore();
+gameScoreEl.textContent = `${score >= 0 ? '+' : ''}${score}`;
+}
+
+// Scoring model at game end:
+// base: +50 win / -50 loss; checkmate win uses +100 base
+// piece adjustment: +1 per piece you have, -1 per piece missing (from 16)
+// time adjustment: timeScore = round((600 - remaining) / 30); add if win, subtract if loss
+function concludeGame(reason, isCheckmateWin=false) {
+if (!gameActive) return;
+gameActive = false;
+clearInterval(timerInterval);
+
+const wCount = pieceCount('w');
+const bCount = pieceCount('b');
+
+let youWin = false;
+let base = -50;
+
+if (isCheckmateWin === true) {
+youWin = true;
+base = 100;
+} else if (reason === "Checkmate (AI)") {
+youWin = false;
+base = -50;
+} else {
+if (wCount > bCount) { youWin = true; base = 50; }
+else if (wCount < bCount) { youWin = false; base = -50; }
+else { youWin = false; base = -50; } // tie by pieces -> loss (challenge)
+}
+
+const remaining = timer;
+const elapsed = 600 - remaining;
+const youPiecesAdj = wCount - (16 - wCount); // +1 per you have, -1 per missing
+const timeScore = Math.round(elapsed / 30);
+const timeAdj = youWin ? timeScore : -timeScore;
+const finalScore = base + youPiecesAdj + timeAdj;
+
+modalTitle.textContent = youWin ? "You won!" : "You lost";
+modalSubtitle.textContent = reason;
+outcomeVal.textContent = youWin ? (base === 100 ? "Win by checkmate (+100 base)" : "Win (+50 base)") : "Loss (−50 base)";
+timeUsedVal.textContent = `${Math.floor(elapsed/60)}m ${elapsed%60}s`;
+yourPiecesVal.textContent = `${wCount}`;
+aiPiecesVal.textContent = `${bCount}`;
+baseVal.textContent = `${base}`;
+piecesAdjVal.textContent = `${youPiecesAdj >= 0 ? '+' : ''}${youPiecesAdj}`;
+timeAdjVal.textContent = `${timeAdj >= 0 ? '+' : ''}${timeAdj}`;
+finalScoreVal.textContent = `${finalScore}`;
+
+// At end, live piece points already in gameScoreEl; leave it, but also record final result
+sessionTotal += finalScore;
+totalScoreEl.textContent = String(sessionTotal);
+
+modalBackdrop.style.display = 'flex';
+}
+
+// Hints: every 3 player moves, with stronger logic and short reasons
+function computeAndShowHint() {
+if (!gameActive) return;
+if (promotionPending) return;
+const moves = allLegalMovesFor('w');
+if (moves.length === 0) return;
+
+// Stronger hint logic for you, aligned with AI ideas
+const capWeight = 1.4 + 0.2 * difficultyLevel;
+const centerWeight = 0.18 + 0.03 * difficultyLevel;
+const safetyWeight = 0.8;
+
+let best = null;
+let bestScore = -Infinity;
+let bestMeta = null;
+
+for (const m of moves) {
+const target = boardState[idx(m.r, m.c)];
+const captureValue = target ? (VALUES[target[1]] || 0) : 0;
+const centerBias = centerWeight * (4 - (Math.abs(m.r-3.5)+Math.abs(m.c-3.5)));
+const movingPiece = boardState[idx(m.r0, m.c0)];
+let score = capWeight * captureValue + centerBias;
+let reasons = [];
+
+// simple, number-free reasons
+if (captureValue > 0) { reasons.push("wins a piece"); }
+if (centerBias > 0.08) { reasons.push("controls the center"); }
+
+if (wouldDeliverCheck('w', m)) { score += 1.0; reasons.push("checks the king"); }
+
+const hangs = squareAttackedAfter('w', m);
+if (hangs) { score -= safetyWeight; reasons.push("square is unsafe"); }
+
+if (movingPiece && movingPiece[1] === 'P' && Math.abs(m.c - m.c0) > 0 && !hangs) {
+reasons.push("active pawn move");
+}
+
+if (score > bestScore) { bestScore = score; best = m; bestMeta = { reasons }; }
+}
+
+if (!best) return;
+currentHint = { r0: best.r0, c0: best.c0, r: best.r, c: best.c };
+renderBoard();
+
+const fromAlg = toAlgebraic(best.r0, best.c0);
+const toAlg = toAlgebraic(best.r, best.c);
+const piece = boardState[idx(best.r0, best.c0)];
+const nameMap = { K:'King', Q:'Queen', R:'Rook', B:'Bishop', N:'Knight', P:'Pawn' };
+const pieceName = piece ? nameMap[piece[1]] : '';
+
+hintText.textContent = `Try: ${pieceName} ${fromAlg} → ${toAlg}`;
+let reasonText = 'Improves your position';
+if (bestMeta.reasons.length === 1) {
+  reasonText = bestMeta.reasons[0];
+} else if (bestMeta.reasons.length > 1) {
+  // combine two main reasons max, no numbers
+  reasonText = bestMeta.reasons.slice(0,2).join(', ');
+}
+hintReason.textContent = `Reason: ${reasonText}`;
+showHint();
+}
+function toAlgebraic(r, c) {
+const files = 'abcdefgh';
+return files[c] + (8 - r);
+}
+function showHint() { hintBox.style.display = 'block'; }
+function hideHint() { hintBox.style.display = 'none'; }
+function clearHintHighlight() { currentHint = null; }
+
+function applyHintMove() {
+if (!currentHint || !gameActive || turn !== 'w') return;
+if (promotionPending) return;
+const promotionTriggered = safeApplyMove(currentHint.r0, currentHint.c0, currentHint.r, currentHint.c, true);
+playerMoveCount++;
+clearHintHighlight();
+hideHint();
+updateLiveScore();
+if (!promotionTriggered) {
+  endTurn();
+  setTimeout(aiMove, 250);
+}
+}
+
+// Promotion UI
+function showPromotionPopup() {
+promoBackdrop.style.display = 'flex';
+}
+function hidePromotionPopup() {
+promoBackdrop.style.display = 'none';
+}
+function completePromotion(pieceType) {
+if (!promotionPending) return;
+const { r, c, color } = promotionPending;
+boardState[idx(r,c)] = color + pieceType;
+promotionPending = null;
+hidePromotionPopup();
+renderBoard();
+updateLiveScore();
+// After promotion, continue flow: it's still white's move that just finished
+endTurn();
+setTimeout(aiMove, 250);
+}
+
+// Buttons
+playTab.addEventListener('click', startGame);
+playHero && playHero.addEventListener('click', startGame);
+
+// Promotion button handlers
+promoButtons.forEach(btn => {
+btn.addEventListener('click', () => {
+const pieceType = btn.getAttribute('data-piece');
+completePromotion(pieceType);
+});
+});
+
+// Controls
+document.getElementById('resetBtn').addEventListener('click', () => {
+modalBackdrop.style.display = 'none';
+hideHint();
+hidePromotionPopup();
+startGame();
+});
+document.getElementById('endBtn').addEventListener('click', () => concludeGame("Ended manually"));
+
+playAgainBtn.addEventListener('click', () => {
+modalBackdrop.style.display = 'none';
+startGame(); // sessionTotal preserved
+});
+closeModalBtn.addEventListener('click', () => {
+modalBackdrop.style.display = 'none';
+});
+
+// Hint box controls
+applyHintBtn.addEventListener('click', applyHintMove);
+closeHintBtn.addEventListener('click', () => hideHint());
+
+// Persistence
+window.addEventListener('load', () => {
+const saved = Number(localStorage.getItem('socal-smart-chess-total') || 0);
+if (!Number.isNaN(saved)) sessionTotal = saved;
+totalScoreEl.textContent = String(sessionTotal);
+});
+window.addEventListener('beforeunload', () => {
+localStorage.setItem('socal-smart-chess-total', String(sessionTotal));
+});
+
+</script>
+<!-- === FIX: captured pieces horizontal + correct colors === -->
+<style>
+.captured-strip {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 4px;
+  font-size: 22px;
+  align-items: center;
+  max-width: 480px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  padding-bottom: 2px;
+}
+</style>
+
+<script>
+// Safe override: wait until the game loads, then replace renderCaptured
+window.addEventListener("load", () => {
+  const originalRenderCaptured = renderCaptured;
+
+  renderCaptured = function () {
+    // AI captured YOUR pieces → should show blue
+    capturedTopPieces.innerHTML = capturedByAI
+      .map(p => {
+        const color = p[0];
+        const type = p[1];
+        return `<span class="cap-token cap-player">${GLYPHS[color][type]}</span>`;
+      })
+      .join(' ');
+
+    // YOU captured AI pieces → should show red
+    capturedBottomPieces.innerHTML = capturedByPlayer
+      .map(p => {
+        const color = p[0];
+        const type = p[1];
+        return `<span class="cap-token cap-ai">${GLYPHS[color][type]}</span>`;
+      })
+      .join(' ');
+  };
+});
+</script>
+<style>
+/* Push captured pieces farther away from the board */
+.captured-top {
+  top: -60px !important;   /* was -40px */
+}
+
+.captured-bottom {
+  bottom: -60px !important; /* was -40px */
+}
+
+/* Ensure captured strips NEVER stack vertically */
+.captured-strip {
+  height: 32px !important;        /* lock height */
+  align-items: center !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+}
+</style>
+<style>
+/* Force captured pieces to stay side-by-side */
+.captured-strip {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  align-items: center !important;
+  height: 32px !important;
+}
+
+/* Force each captured piece to NEVER stack vertically */
+.cap-token {
+  flex: 0 0 auto !important;   /* prevents wrapping */
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+}
+</style>
+<style>
+/* === MOBILE FIXES === */
+@media (max-width: 768px) {
+
+  /* Stack board on top, HUD below */
+  .game {
+    grid-template-columns: 1fr !important;
+    justify-content: center !important;
+  }
+
+  /* Board scales to screen width */
+  .board-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+  }
+
+  .board {
+    width: 100% !important;
+    height: 100vw !important; /* perfect square */
+    max-height: 100vw !important;
+  }
+
+  /* Captured strips stay horizontal and never overlap */
+  .captured-strip {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    white-space: nowrap !important;
+    flex-wrap: nowrap !important;
+    height: 32px !important;
+  }
+
+  .captured-top {
+    top: -34px !important;
+  }
+
+  .captured-bottom {
+    bottom: -34px !important;
+  }
+
+  /* Hint box moves below board */
+  .hint-box {
+    left: 0 !important;
+    top: calc(100% + 8px) !important;
+    width: 90% !important;
+  }
+}
+</style>
+<script>
+/* === MOBILE TOUCH FIX === */
+function addMobileSupport(id, handler) {
+  const el = document.getElementById(id);
+  if (!el) return;
+
+  el.addEventListener("click", handler);        // PC + most phones
+  el.addEventListener("touchstart", handler);   // iPhone/Android fallback
+  el.addEventListener("pointerdown", handler);  // universal fallback
+}
+
+/* Apply to all interactive buttons */
+window.addEventListener("load", () => {
+  addMobileSupport("playTab", startGame);
+  addMobileSupport("playHero", startGame);
+  addMobileSupport("resetBtn", () => { modalBackdrop.style.display = "none"; hideHint(); startGame(); });
+  addMobileSupport("endBtn", () => concludeGame("Ended manually"));
+  addMobileSupport("applyHintBtn", applyHintMove);
+  addMobileSupport("closeHintBtn", hideHint);
+  addMobileSupport("playAgainBtn", () => { modalBackdrop.style.display = "none"; startGame(); });
+  addMobileSupport("closeModalBtn", () => { modalBackdrop.style.display = "none"; });
+});
+</script>
+</body>
+</html>
